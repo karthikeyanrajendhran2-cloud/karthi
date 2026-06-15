@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Petty Cash">
+<title>Petty Cash Tracker</title>
+<style>
+  :root{
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --green:#16a34a;
+    --red:#dc2626;
+    --bg:#f1f5f9;
+    --card:#ffffff;
+    --text:#1e293b;
+    --muted:#64748b;
+    --border:#e2e8f0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding-bottom:90px;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+    color:#fff;
+    padding:18px 16px 22px;
+    position:sticky;
+    top:0;
+    z-index:5;
+    box-shadow:0 2px 8px rgba(0,0,0,0.1);
+  }
+  header h1{margin:0;font-size:18px;font-weight:600;text-align:center;}
+  .summary{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    padding:14px 16px;
+  }
+  .card{
+    background:var(--card);
+    border-radius:14px;
+    padding:14px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.06);
+    border:1px solid var(--border);
+  }
+  .card .label{font-size:12px;color:var(--muted);margin-bottom:4px;}
+  .card .value{font-size:20px;font-weight:700;}
+  .card.balance{grid-column:1/-1;text-align:center;background:linear-gradient(135deg,#dbeafe,#eff6ff);}
+  .card.balance .value{font-size:30px;color:var(--primary-dark);}
+  .card.balance.low{background:linear-gradient(135deg,#fee2e2,#fef2f2);}
+  .card.balance.low .value{color:var(--red);}
+  .expenses .value{color:var(--red);}
+  .opening .value{color:var(--green);}
+
+  .section-title{
+    padding:0 16px;
+    margin:18px 0 8px;
+    font-size:14px;
+    font-weight:600;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+  }
+  .history{
+    padding:0 16px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .history-item{
+    background:var(--card);
+    border-radius:12px;
+    padding:12px 14px;
+    border:1px solid var(--border);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .history-item .desc{font-weight:600;font-size:15px;}
+  .history-item .meta{font-size:12px;color:var(--muted);margin-top:2px;}
+  .history-item .amount{font-weight:700;color:var(--red);font-size:16px;white-space:nowrap;margin-left:10px;}
+  .history-item.opening .amount{color:var(--green);}
+  .history-item .del{
+    background:none;border:none;color:#cbd5e1;font-size:18px;padding:0 0 0 10px;cursor:pointer;
+  }
+  .empty{
+    text-align:center;color:var(--muted);padding:30px 16px;font-size:14px;
+  }
+
+  .tabbar{
+    position:fixed;
+    bottom:0;left:0;right:0;
+    background:#fff;
+    border-top:1px solid var(--border);
+    display:flex;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+    gap:8px;
+    z-index:10;
+  }
+  .tabbar button{
+    flex:1;
+    border:none;
+    background:var(--bg);
+    border-radius:12px;
+    padding:10px 4px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    cursor:pointer;
+  }
+  .tabbar button .icon{font-size:20px;}
+  .tabbar button.primary{background:var(--primary);color:#fff;}
+  .tabbar button.danger{background:#fef2f2;color:var(--red);}
+
+  /* Modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,0.4);
+    display:flex;align-items:flex-end;justify-content:center;
+    z-index:50;opacity:0;pointer-events:none;transition:opacity 0.2s;
+  }
+  .modal-overlay.open{opacity:1;pointer-events:auto;}
+  .modal{
+    background:#fff;
+    width:100%;
+    max-width:480px;
+    border-radius:20px 20px 0 0;
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+    transform:translateY(100%);
+    transition:transform 0.25s ease;
+  }
+  .modal-overlay.open .modal{transform:translateY(0);}
+  .modal h2{margin:0 0 16px;font-size:18px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  .field input{
+    width:100%;
+    padding:14px;
+    font-size:16px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    background:var(--bg);
+  }
+  .field input:focus{outline:2px solid var(--primary);border-color:var(--primary);}
+  .modal-actions{display:flex;gap:10px;margin-top:6px;}
+  .modal-actions button{
+    flex:1;
+    padding:14px;
+    border-radius:12px;
+    border:none;
+    font-size:16px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .btn-confirm{background:var(--primary);color:#fff;}
+  .btn-cancel{background:var(--bg);color:var(--text);}
+  .btn-danger{background:var(--red);color:#fff;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💰 Petty Cash Tracker</h1>
+</header>
+
+<div class="summary">
+  <div class="card opening">
+    <div class="label">Opening Cash</div>
+    <div class="value" id="openingValue">AED 0.00</div>
+  </div>
+  <div class="card expenses">
+    <div class="label">Total Expenses</div>
+    <div class="value" id="expensesValue">AED 0.00</div>
+  </div>
+  <div class="card balance" id="balanceCard">
+    <div class="label">Current Balance</div>
+    <div class="value" id="balanceValue">AED 0.00</div>
+  </div>
+</div>
+
+<div class="section-title">Expense History</div>
+<div class="history" id="historyList"></div>
+
+<div class="tabbar">
+  <button class="primary" onclick="openExpenseModal()">
+    <span class="icon">➕</span> Add Expense
+  </button>
+  <button onclick="openOpeningModal()">
+    <span class="icon">🏦</span> Set Opening
+  </button>
+  <button class="danger" onclick="openResetModal()">
+    <span class="icon">🔄</span> Reset Month
+  </button>
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal-overlay" id="expenseOverlay">
+  <div class="modal">
+    <h2>Add Expense</h2>
+    <div class="field">
+      <label for="expenseDesc">Description</label>
+      <input type="text" id="expenseDesc" placeholder="e.g. Petrol, Materials, Labour" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="expenseAmount">Amount (AED)</label>
+      <input type="number" id="expenseAmount" placeholder="0.00" inputmode="decimal" step="0.01">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('expenseOverlay')">Cancel</button>
+      <button class="btn-confirm" onclick="saveExpense()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Set Opening Modal -->
+<div class="modal-overlay" id="openingOverlay">
+  <div class="modal">
+    <h2>Set Opening Cash</h2>
+    <div class="field">
+      <label for="openingAmount">Opening Amount (AED)</label>
+      <input type="number" id="openingAmount" placeholder="0.00" inputmode="decimal" step="0.01">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('openingOverlay')">Cancel</button>
+      <button class="btn-confirm" onclick="saveOpening()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset Modal -->
+<div class="modal-overlay" id="resetOverlay">
+  <div class="modal">
+    <h2>Reset Month</h2>
+    <p style="color:var(--muted);font-size:14px;">This will clear all expense history and let you set a new opening balance. This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('resetOverlay')">Cancel</button>
+      <button class="btn-danger" onclick="confirmReset()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'pettyCashData';
+
+function loadData(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){
+    try{ return JSON.parse(raw); }catch(e){}
+  }
+  return { opening: 0, entries: [] };
+}
+
+function saveData(data){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+let data = loadData();
+
+function formatMoney(num){
+  return 'AED ' + Number(num).toLocaleString('en-AE', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function formatDateTime(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'}) + ' • ' +
+         d.toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit'});
+}
+
+function render(){
+  const totalExpenses = data.entries.reduce((sum,e)=>sum+e.amount,0);
+  const balance = data.opening - totalExpenses;
+
+  document.getElementById('openingValue').textContent = formatMoney(data.opening);
+  document.getElementById('expensesValue').textContent = formatMoney(totalExpenses);
+  document.getElementById('balanceValue').textContent = formatMoney(balance);
+
+  const balCard = document.getElementById('balanceCard');
+  if(balance < 0 || balance < data.opening * 0.1){
+    balCard.classList.add('low');
+  } else {
+    balCard.classList.remove('low');
+  }
+
+  const list = document.getElementById('historyList');
+  list.innerHTML = '';
+
+  if(data.entries.length === 0){
+    list.innerHTML = '<div class="empty">No expenses yet. Tap "Add Expense" to get started.</div>';
+    return;
+  }
+
+  // newest first
+  const sorted = [...data.entries].sort((a,b)=> new Date(b.date) - new Date(a.date));
+
+  sorted.forEach(entry=>{
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `
+      <div>
+        <div class="desc">${escapeHtml(entry.desc)}</div>
+        <div class="meta">${formatDateTime(entry.date)}</div>
+      </div>
+      <div style="display:flex;align-items:center;">
+        <div class="amount">- ${formatMoney(entry.amount)}</div>
+        <button class="del" onclick="deleteEntry('${entry.id}')">✕</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function deleteEntry(id){
+  data.entries = data.entries.filter(e=>e.id !== id);
+  saveData(data);
+  render();
+}
+
+// Modals
+function openModal(id){
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id){
+  document.getElementById(id).classList.remove('open');
+}
+
+function openExpenseModal(){
+  document.getElementById('expenseDesc').value = '';
+  document.getElementById('expenseAmount').value = '';
+  openModal('expenseOverlay');
+  setTimeout(()=>document.getElementById('expenseDesc').focus(), 200);
+}
+
+function saveExpense(){
+  const desc = document.getElementById('expenseDesc').value.trim();
+  const amount = parseFloat(document.getElementById('expenseAmount').value);
+
+  if(!desc){
+    alert('Please enter a description.');
+    return;
+  }
+  if(isNaN(amount) || amount <= 0){
+    alert('Please enter a valid amount.');
+    return;
+  }
+
+  data.entries.push({
+    id: Date.now().toString(),
+    desc: desc,
+    amount: amount,
+    date: new Date().toISOString()
+  });
+
+  saveData(data);
+  render();
+  closeModal('expenseOverlay');
+}
+
+function openOpeningModal(){
+  document.getElementById('openingAmount').value = data.opening || '';
+  openModal('openingOverlay');
+  setTimeout(()=>document.getElementById('openingAmount').focus(), 200);
+}
+
+function saveOpening(){
+  const amount = parseFloat(document.getElementById('openingAmount').value);
+  if(isNaN(amount) || amount < 0){
+    alert('Please enter a valid amount.');
+    return;
+  }
+  data.opening = amount;
+  saveData(data);
+  render();
+  closeModal('openingOverlay');
+}
+
+function openResetModal(){
+  openModal('resetOverlay');
+}
+
+function confirmReset(){
+  data = { opening: 0, entries: [] };
+  saveData(data);
+  render();
+  closeModal('resetOverlay');
+  setTimeout(()=>{
+    openOpeningModal();
+  }, 300);
+}
+
+// Close modal on background tap
+document.querySelectorAll('.modal-overlay').forEach(overlay=>{
+  overlay.addEventListener('click', e=>{
+    if(e.target === overlay){
+      overlay.classList.remove('open');
+    }
+  });
+});
+
+// Initial render
+render();
+
+// If no opening cash set yet, prompt on first load
+if(data.opening === 0 && data.entries.length === 0){
+  setTimeout(()=>openOpeningModal(), 400);
+}
+</script>
+
+</body>
+</html>
